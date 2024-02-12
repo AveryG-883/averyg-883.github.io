@@ -1,5 +1,4 @@
 /**
- * Vector.js v1.0.0
  * @param {number} x 
  * @param {number} y 
  */
@@ -9,7 +8,6 @@ class Vector {
         this.y = y || 0;
     }
 
-    // Static Functions
     static dst(v1, v2) {
         return v1.dst(v2);
     }
@@ -24,6 +22,14 @@ class Vector {
 
     static add(v1, v2) {
         return new Vector(v1.x + v2.x, v1.y + v2.y);
+    }
+
+    static interp(v1, v2, t) {
+        return new Vector(Vector.interpNum(v1.x, v2.x, t), Vector.interpNum(v1.y, v2.y, t));
+    }
+
+    static interpNum(a, b, t) {
+        return a * (1 - t) + b * t;
     }
 
     static fromAngle(angle) {
@@ -60,6 +66,7 @@ class Vector {
     }
 
     mult(v) {
+        
         if (typeof v === 'number') {
             this.x *= v;
             this.y *= v;

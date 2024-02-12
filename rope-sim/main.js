@@ -146,6 +146,7 @@ function stick(pA, pB) {
     const stick = {
         p1: pA,
         p2: pB,
+        st: 0,
         length: Vector.dst(points[pA].pos, points[pB].pos)
     }
     sticks.push(stick);
@@ -207,11 +208,13 @@ function calculateIntersections(a, b, c, d) {
 function setup() {
     updateLoadSelection();
 
+    console.log(Vector.interp(new Vector(0, 0), new Vector(1, 0.5), 0.5))
+
     if (loadSelection.value == "Nothing") return;
     else if (loadSelection.value == "Grid") {
         let offset = new Vector(100, 100);
-        let gridSize = new Vector(51, 30);
-        let tileSize = 40;
+        let gridSize = new Vector(33, 14);
+        let tileSize = 60;
         for (let y = 0; y < gridSize.y; y++) {
             for (let x = 0; x < gridSize.x; x++) {
                 let currentPoint = points.length;
@@ -272,22 +275,21 @@ function update() {
         });
 
         // Update sticks
-        for (let i = 0; i < 8; i++) {
-            sticks.forEach((s) => {
-                let stickCenter = Vector.add(points[s.p1].pos, points[s.p2].pos).div(2);
-                let stickDir = Vector.sub(points[s.p1].pos, points[s.p2].pos).normalize();
-                if (!points[s.p1].locked) {
-                    const motion = Vector.add(stickCenter, stickDir.setMag(s.length).div(2));
-                    points[s.p1].vel = Vector.add(points[s.p1].vel, Vector.sub(motion, points[s.p1].pos));
-                    points[s.p1].pos = motion;
-                }
-                if (!points[s.p2].locked) {
-                    const motion = Vector.sub(stickCenter, stickDir.setMag(s.length).div(2));
-                    points[s.p2].vel = Vector.add(points[s.p2].vel, Vector.sub(motion, points[s.p2].pos));
-                    points[s.p2].pos = motion;
-                }
-            });
-        }
+        sticks.forEach((s) => {
+            let stickCenter = Vector.add(points[s.p1].pos, points[s.p2].pos).div(2);
+            let stickDir = Vector.sub(points[s.p1].pos, points[s.p2].pos).normalize();
+            let stickDst = Vector.dst(points[s.p1].pos, points[s.p2].pos);
+            if (!points[s.p1].locked) {
+                const newPos = Vector.add(stickCenter, stickDir.setMag(Vector.interpNum(s.length, stickDst, s.st)).div(2));
+                points[s.p1].vel = Vector.add(points[s.p1].vel, Vector.sub(newPos, points[s.p1].pos));
+                points[s.p1].pos = newPos;
+            }
+            if (!points[s.p2].locked) {
+                const newPos = Vector.sub(stickCenter, stickDir.setMag(Vector.interpNum(s.length, stickDst, s.st)).div(2));
+                points[s.p2].vel = Vector.add(points[s.p2].vel, Vector.sub(newPos, points[s.p2].pos));
+                points[s.p2].pos = newPos;
+            }
+        });
 
         // Cutting sticks with the mouse
         let mouseIntersections = calculateIntersections(mousePos.x, mousePos.y, prevMousePos.x, prevMousePos.y);
@@ -316,7 +318,7 @@ function render() {
 function frame() {
     update();
     render();
-    requestAnimationFrame(frame);
+    window.requestAnimationFrame(frame);
 }
 
 setup()
