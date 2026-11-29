@@ -172,6 +172,8 @@
     });
     document.title = 'Peanuts – ' + iso(t);
     try { history.replaceState(null, '', '#' + iso(t)); } catch (e) {}
+    // Also remember the strip, so the plain address reopens where you left off.
+    try { localStorage.setItem('peanuts:last', iso(t)); } catch (e) {}
 
     var prev = step(t, -1), next = step(t, 1);
     $('prev').disabled = prev === null;
@@ -313,7 +315,18 @@
     if (dx < 0) $('next').click(); else $('prev').click();
   }, { passive: true });
 
-  var start = parseIso(location.hash.slice(1));
+  // Where to start:
+  //  1. a date in the address (...#1965-03-16), as before
+  //  2. otherwise the last strip you were viewing
+  //  3. otherwise a random strip
+  // The installed Home Screen app ignores any date in its address (a shortcut added from a
+  // dated address would otherwise always open on that same strip), so it uses 2 and 3.
+  var standalone = !!(window.navigator.standalone ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  var start = standalone ? null : parseIso(location.hash.slice(1));
+  if (start === null) {
+    try { start = parseIso(localStorage.getItem('peanuts:last')); } catch (e) { start = null; }
+  }
   show(start !== null ? start : randomDate());
 })();
 </script>
