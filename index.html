@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peanuts Reader</title>
+<style>
+  :root {
+    --bg: #fbf6e9; --ink: #2a2a2a; --muted: #777; --accent: #c8402b;
+    --card: #fff; --border: #e3dcc6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1b1d; --ink: #eee; --muted: #999; --card: #fff; --border: #333; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 20px 14px 40px;
+  }
+  h1 { margin: 0 0 14px; font-size: 1.4rem; letter-spacing: .5px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+    margin-bottom: 12px;
+  }
+  button, input[type=date] {
+    font: inherit; font-size: 1rem; padding: 8px 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: #222; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .35; cursor: default; }
+  button.random { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.random:hover { color: #fff; filter: brightness(1.1); }
+  #label { margin: 6px 0 14px; font-size: 1.1rem; color: var(--muted); text-align: center; }
+  #stage {
+    width: 100%; max-width: 1200px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    display: flex; justify-content: center; align-items: center; min-height: 160px;
+  }
+  #stage img { max-width: 100%; height: auto; display: block; }
+  #msg { color: #555; text-align: center; padding: 30px 10px; display: none; }
+  .hint { margin-top: 14px; font-size: .85rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+  <h1>Peanuts Reader</h1>
+
+  <div class="controls">
+    <button id="prev" title="Previous day (←)">&larr; Previous</button>
+    <input type="date" id="date" min="1950-10-02" max="2000-02-13">
+    <button id="next" title="Next day (→)">Next &rarr;</button>
+    <button id="random" class="random" title="Random strip (R)">Random</button>
+  </div>
+
+  <div id="label"></div>
+
+  <div id="stage">
+    <img id="strip" alt="Peanuts comic strip" hidden>
+    <div id="msg"></div>
+  </div>
+
+  <div class="hint">Swipe left or right (or use ← / →) to change days. Press R for a random strip.</div>
+
+<script>
+(function () {
+  var DAY = 86400000;
+  var MIN        = Date.UTC(1950, 9, 2);   // first daily
+  var SUN_START  = Date.UTC(1952, 0, 6);   // first Sunday strip
+  var LAST_DAILY = Date.UTC(2000, 0, 3);   // last Mon-Sat strip
+  var MAX        = Date.UTC(2000, 1, 13);  // last Sunday strip
+  var BASE = 'https://peanuts-search.com/I/';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var img = $('strip'), msg = $('msg'), label = $('label'), dateInput = $('date');
+  var current = null;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(t) {
+    var d = new Date(t);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  function key(t) { return iso(t).replace(/-/g, ''); }
+  function parseIso(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+
+  // Is there a strip on this day? (No Sunday strips before Jan 1952, no dailies after Jan 3 2000.)
+  function isValid(t) {
+    if (t < MIN || t > MAX) return false;
+    if (new Date(t).getUTCDay() === 0) return t >= SUN_START;
+    return t <= LAST_DAILY;
+  }
+
+  function step(t, dir) {
+    do { t += dir * DAY; } while (t >= MIN && t <= MAX && !isValid(t));
+    return (t >= MIN && t <= MAX) ? t : null;
+  }
+
+  function snap(t) {            // nearest valid day, preferring forward
+    if (t < MIN) return MIN;
+    if (t > MAX) return MAX;
+    if (isValid(t)) return t;
+    return step(t, 1) || step(t, -1);
+  }
+
+  function randomDate() {
+    var t;
+    do { t = MIN + Math.floor(Math.random() * ((MAX - MIN) / DAY + 1)) * DAY; }
+    while (!isValid(t));
+    return t;
+  }
+
+  function preload(t) {
+    if (t !== null) { var i = new Image(); i.src = BASE + key(t); }
+  }
+
+  function show(t) {
+    t = snap(t);
+    current = t;
+    var url = BASE + key(t);
+
+    dateInput.value = iso(t);
+    label.textContent = new Date(t).toLocaleDateString('en-US', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+    });
+    document.title = 'Peanuts – ' + iso(t);
+    try { history.replaceState(null, '', '#' + iso(t)); } catch (e) {}
+
+    var prev = step(t, -1), next = step(t, 1);
+    $('prev').disabled = prev === null;
+    $('next').disabled = next === null;
+
+    msg.style.display = 'none';
+    img.hidden = false;
+    img.onload = function () { if (current === t) { msg.style.display = 'none'; img.hidden = false; } };
+    img.onerror = function () {
+      if (current !== t) return;
+      img.hidden = true;
+      msg.textContent = "Couldn't load the strip for this date. Check your connection, or try another day.";
+      msg.style.display = 'block';
+    };
+    img.src = url;
+
+    preload(next); preload(prev);
+  }
+
+  $('prev').onclick = function () { var t = step(current, -1); if (t !== null) show(t); };
+  $('next').onclick = function () { var t = step(current, 1);  if (t !== null) show(t); };
+  $('random').onclick = function () { show(randomDate()); };
+  dateInput.onchange = function () {
+    var t = parseIso(dateInput.value);
+    if (t !== null) show(t); else dateInput.value = iso(current);
+  };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowLeft')  $('prev').click();
+    else if (e.key === 'ArrowRight') $('next').click();
+    else if (e.key === 'r' || e.key === 'R') $('random').click();
+  });
+
+  // Swipe left = next day, swipe right = previous day (touch screens)
+  var tx = 0, ty = 0, tracking = false;
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1 || (e.target && e.target.tagName === 'INPUT')) { tracking = false; return; }
+    tracking = true; tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!tracking) return;
+    tracking = false;
+    var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;  // too short or mostly vertical
+    if (dx < 0) $('next').click(); else $('prev').click();
+  }, { passive: true });
+
+  var start = parseIso(location.hash.slice(1));
+  show(start !== null ? start : randomDate());
+})();
+</script>
+</body>
+</html>
