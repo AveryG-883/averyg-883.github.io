@@ -42,6 +42,27 @@
   #stage img { max-width: 100%; height: auto; display: block; }
   #msg { color: #555; text-align: center; padding: 30px 10px; display: none; }
   .hint { margin-top: 14px; font-size: .85rem; color: var(--muted); text-align: center; }
+
+  /* Fullscreen mode: only the strip is visible */
+  body.fs { padding: 0; background: #fff; justify-content: center; height: 100vh; height: 100dvh; overflow: hidden; }
+  body.fs h1, body.fs .controls, body.fs #label, body.fs .hint { display: none; }
+  body.fs #stage {
+    max-width: none; width: 100vw; height: 100vh; height: 100dvh;
+    border: 0; border-radius: 0; padding: 0; background: #fff;
+  }
+  body.fs #stage img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; width: auto; height: auto; }
+  #exitfs, #toast { display: none; }
+  body.fs #exitfs {
+    display: block; position: fixed; top: 6px; right: 6px; z-index: 5;
+    padding: 4px 10px; font-size: .9rem; opacity: .25; background: #fff; color: #222;
+  }
+  body.fs #toast {
+    display: block; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: rgba(0,0,0,.75); color: #fff; padding: 8px 14px; border-radius: 20px;
+    font-size: .9rem; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .4s;
+    white-space: nowrap;
+  }
+  body.fs #toast.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -52,6 +73,7 @@
     <input type="date" id="date" min="1950-10-02" max="2000-02-13">
     <button id="next" title="Next day (→)">Next &rarr;</button>
     <button id="random" class="random" title="Random strip (R)">Random</button>
+    <button id="fsbtn" title="Fullscreen (F)">Fullscreen</button>
   </div>
 
   <div id="label"></div>
@@ -60,6 +82,9 @@
     <img id="strip" alt="Peanuts comic strip" hidden>
     <div id="msg"></div>
   </div>
+
+  <button id="exitfs" aria-label="Exit fullscreen">&#x2715;</button>
+  <div id="toast">Tap left/right to change day &middot; tap middle to exit</div>
 
   <div class="hint">Swipe left or right (or use ← / →) to change days. Press R for a random strip.</div>
 
@@ -155,9 +180,37 @@
     if (t !== null) show(t); else dateInput.value = iso(current);
   };
 
+  // Fullscreen (strip only). Tap left/right side = previous/next day, tap middle = exit.
+  var toastTimer = null;
+  function setFs(on) {
+    document.body.classList.toggle('fs', on);
+    window.scrollTo(0, 0);
+    var toast = $('toast');
+    clearTimeout(toastTimer);
+    toast.classList.remove('on');
+    if (on) {
+      void toast.offsetWidth;
+      toast.classList.add('on');
+      toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2800);
+    }
+  }
+  $('fsbtn').onclick = function (e) { e.stopPropagation(); setFs(true); };
+  $('exitfs').onclick = function (e) { e.stopPropagation(); setFs(false); };
+  document.addEventListener('click', function (e) {
+    if (!document.body.classList.contains('fs')) return;
+    if (!e.isTrusted) return;                       // ignore programmatic clicks (prev/next buttons)
+    if (e.target && e.target.closest && e.target.closest('button')) return;
+    var x = e.clientX / window.innerWidth;
+    if (x < 0.35) $('prev').click();
+    else if (x > 0.65) $('next').click();
+    else setFs(false);
+  });
+
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') { setFs(false); return; }
+    if (e.key === 'f' || e.key === 'F') { setFs(!document.body.classList.contains('fs')); return; }
     if (e.key === 'ArrowLeft')  $('prev').click();
     else if (e.key === 'ArrowRight') $('next').click();
     else if (e.key === 'r' || e.key === 'R') $('random').click();
