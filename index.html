@@ -161,7 +161,8 @@
     if (t !== null) { var i = new Image(); i.src = BASE + key(t); }
   }
 
-  function show(t) {
+  // keepUrl = true leaves the address bar alone (used for the first strip shown on load).
+  function show(t, keepUrl) {
     t = snap(t);
     current = t;
     var url = BASE + key(t);
@@ -171,7 +172,7 @@
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
     });
     document.title = 'Peanuts – ' + iso(t);
-    try { history.replaceState(null, '', '#' + iso(t)); } catch (e) {}
+    if (!keepUrl) { try { history.replaceState(null, '', '#' + iso(t)); } catch (e) {} }
     // Also remember the strip, so the plain address reopens where you left off.
     try { localStorage.setItem('peanuts:last', iso(t)); } catch (e) {}
 
@@ -324,10 +325,13 @@
   var standalone = !!(window.navigator.standalone ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
   var start = standalone ? null : parseIso(location.hash.slice(1));
+  var fromAddress = start !== null;
   if (start === null) {
     try { start = parseIso(localStorage.getItem('peanuts:last')); } catch (e) { start = null; }
   }
-  show(start !== null ? start : randomDate());
+  // When the strip comes from your saved position (or is random), the address stays plain
+  // until you move to a different strip, so "Add to Home Screen" saves the no-date address.
+  show(start !== null ? start : randomDate(), !fromAddress);
 })();
 </script>
 </body>
