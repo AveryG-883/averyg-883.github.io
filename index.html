@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Peanuts Reader</title>
+<!-- Home Screen "app" support -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#fbf6e9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Peanuts">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
     --bg: #fbf6e9; --ink: #2a2a2a; --muted: #777; --accent: #c8402b;
@@ -47,13 +56,18 @@
   #note a { color: var(--accent); }
 
   /* Fullscreen mode: only the strip is visible */
-  body.fs { padding: 0; background: #fff; justify-content: center; height: 100vh; height: 100dvh; overflow: hidden; }
-  body.fs h1, body.fs .controls, body.fs #label, body.fs .hint { display: none; }
+  body.fs { padding: 0; background: #fff; overflow: hidden; }
+  body.fs h1, body.fs .controls, body.fs #note, body.fs #label, body.fs .hint { display: none; }
+  /* The stage is pinned to the visible screen and the strip is centered inside it,
+     scaled down (never cropped) to fit. */
   body.fs #stage {
-    max-width: none; width: 100vw; height: 100vh; height: 100dvh;
-    border: 0; border-radius: 0; padding: 0; background: #fff;
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    width: auto; max-width: none; min-height: 0; margin: 0;
+    border: 0; border-radius: 0; background: #fff;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex; align-items: center; justify-content: center;
   }
-  body.fs #stage img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; width: auto; height: auto; }
+  body.fs #stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
   #exitfs, #toast { display: none; }
   body.fs #exitfs {
     display: block; position: fixed; top: 6px; right: 6px; z-index: 5;
