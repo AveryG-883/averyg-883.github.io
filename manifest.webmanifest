@@ -1,0 +1,13 @@
+{
+  "name": "Peanuts Reader",
+  "short_name": "Peanuts",
+  "description": "Read Peanuts strips by date, one day at a time.",
+  "display": "standalone",
+  "background_color": "#fbf6e9",
+  "theme_color": "#fbf6e9",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
