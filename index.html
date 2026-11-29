@@ -43,6 +43,9 @@
   #msg { color: #555; text-align: center; padding: 30px 10px; display: none; }
   .hint { margin-top: 14px; font-size: .85rem; color: var(--muted); text-align: center; }
 
+  #note { min-height: 1.2em; margin: -4px 0 6px; font-size: .9rem; color: var(--muted); text-align: center; }
+  #note a { color: var(--accent); }
+
   /* Fullscreen mode: only the strip is visible */
   body.fs { padding: 0; background: #fff; justify-content: center; height: 100vh; height: 100dvh; overflow: hidden; }
   body.fs h1, body.fs .controls, body.fs #label, body.fs .hint { display: none; }
@@ -74,7 +77,9 @@
     <button id="next" title="Next day (→)">Next &rarr;</button>
     <button id="random" class="random" title="Random strip (R)">Random</button>
     <button id="fsbtn" title="Fullscreen (F)">Fullscreen</button>
+    <button id="sharebtn" title="Share or save this strip">Share</button>
   </div>
+  <div id="note"></div>
 
   <div id="label"></div>
 
@@ -179,6 +184,59 @@
     var t = parseIso(dateInput.value);
     if (t !== null) show(t); else dateInput.value = iso(current);
   };
+
+  // Share (phones: share sheet) / Download (computers)
+  var note = $('note'), noteTimer = null;
+  var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  $('sharebtn').textContent = coarse ? 'Share' : 'Download';
+
+  function flash(text, linkUrl) {
+    clearTimeout(noteTimer);
+    note.textContent = text + ' ';
+    if (linkUrl) {
+      var a = document.createElement('a');
+      a.href = linkUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open image';
+      note.appendChild(a);
+    }
+    noteTimer = setTimeout(function () { note.textContent = ''; }, 8000);
+  }
+
+  async function shareStrip() {
+    var t = current, url = BASE + key(t), name = 'peanuts-' + iso(t), blob = null;
+    var title = 'Peanuts ' + label.textContent;
+
+    // Try to read the image data (works only if the image host allows it).
+    try {
+      var r = await fetch(url, { mode: 'cors' });
+      if (!r.ok) throw new Error('bad response');
+      blob = await r.blob();
+    } catch (e) { blob = null; }
+
+    if (blob) {
+      var ext = ((blob.type || 'image/png').split('/')[1] || 'png').split('+')[0].replace('jpeg', 'jpg');
+      var file = new File([blob], name + '.' + ext, { type: blob.type || 'image/png' });
+      if (coarse && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: title }); }
+        catch (e) { if (e && e.name !== 'AbortError') flash('Sharing failed.'); }
+        return;
+      }
+      var objUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = objUrl; a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(objUrl); }, 10000);
+      return;
+    }
+
+    // Fallback: the browser wouldn't let the page read the image file.
+    if (coarse && navigator.share) {
+      try { await navigator.share({ title: title, url: url }); }
+      catch (e) { if (e && e.name !== 'AbortError') flash('Sharing failed.'); }
+    } else {
+      flash("Couldn't save automatically. Right-click the strip to save it, or", url);
+    }
+  }
+  $('sharebtn').onclick = shareStrip;
 
   // Fullscreen (strip only). Tap left/right side = previous/next day, tap middle = exit.
   var toastTimer = null;
