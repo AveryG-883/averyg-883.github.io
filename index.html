@@ -205,12 +205,23 @@
     var t = current, url = BASE + key(t), name = 'peanuts-' + iso(t), blob = null;
     var title = 'Peanuts ' + label.textContent;
 
-    // Try to read the image data (works only if the image host allows it).
-    try {
-      var r = await fetch(url, { mode: 'cors' });
-      if (!r.ok) throw new Error('bad response');
-      blob = await r.blob();
-    } catch (e) { blob = null; }
+    // Read the image data. First try the site directly; if the browser blocks that
+    // (the site doesn't allow other pages to read its images), go through a free
+    // image proxy that does allow it.
+    var sources = [
+      url,
+      'https://wsrv.nl/?url=' + encodeURIComponent(url.replace(/^https?:\/\//, ''))
+    ];
+    flash('Preparing image…');
+    for (var i = 0; i < sources.length && !blob; i++) {
+      try {
+        var r = await fetch(sources[i], { mode: 'cors' });
+        if (!r.ok) throw new Error('bad response');
+        var b = await r.blob();
+        if (b && b.size > 0 && /^image\//.test(b.type)) blob = b;
+      } catch (e) { /* try next source */ }
+    }
+    note.textContent = '';
 
     if (blob) {
       var ext = ((blob.type || 'image/png').split('/')[1] || 'png').split('+')[0].replace('jpeg', 'jpg');
